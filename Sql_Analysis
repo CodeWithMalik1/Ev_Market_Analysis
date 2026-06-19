@@ -1,0 +1,158 @@
+-- create database ev_vehicles_analysis;
+use ev_vehicles_analysis;
+-- select * from ev_analysis_table;
+
+
+-- Top 10 Best Selling EV Models
+SELECT model,
+       SUM(annual_sales_units) AS total_sales
+FROM ev_analysis_table
+GROUP BY model
+ORDER BY total_sales DESC
+LIMIT 10;
+
+-- Brand-wise Revenue Analysis
+SELECT brand,
+       ROUND(SUM(price_usd * annual_sales_units),2) AS revenue
+FROM ev_analysis_table
+GROUP BY brand
+ORDER BY revenue DESC;
+
+-- Average Battery Capacity by Brand
+SELECT brand,
+       ROUND(AVG(battery_capacity_kwh),2) AS avg_battery
+FROM ev_analysis_table
+GROUP BY brand
+ORDER BY avg_battery DESC;
+
+-- Top Rated EV Models
+SELECT brand,
+       model,
+       customer_rating
+FROM ev_analysis_table
+ORDER BY customer_rating DESC
+LIMIT 10;
+
+
+-- Sales Performance by Country
+SELECT country_of_origin,
+       SUM(annual_sales_units) AS total_sales
+FROM ev_analysis_table
+GROUP BY country_of_origin
+ORDER BY total_sales DESC;
+
+
+-- Luxury vs Budget Market Comparison
+SELECT market_segment,
+       COUNT(*) AS vehicles,
+       ROUND(AVG(price_usd),2) avg_price,
+       SUM(annual_sales_units) total_sales
+FROM ev_analysis_table
+GROUP BY market_segment;
+
+-- Top Range Vehicles
+SELECT brand,
+       model,
+       range_miles
+FROM ev_analysis_table
+ORDER BY range_miles DESC
+LIMIT 10;
+
+
+
+-- Fastest Accelerating Cars
+SELECT brand,
+       model,
+       acceleration_0_60_mph
+FROM ev_analysis_table
+ORDER BY acceleration_0_60_mph ASC
+LIMIT 10;
+
+
+
+-- Ranking Brands Using Window Functions
+SELECT brand,
+       SUM(annual_sales_units) total_sales,
+       RANK() OVER(
+          ORDER BY SUM(annual_sales_units) DESC
+       ) sales_rank
+FROM ev_analysis_table
+GROUP BY brand;
+
+
+-- Year-wise Sales Trend
+SELECT year,
+       SUM(annual_sales_units) total_sales
+FROM ev_analysis_table
+GROUP BY year
+ORDER BY year;
+
+
+-- Top Model in Each Brand
+WITH RankedModels AS
+(
+    SELECT brand,
+           model,
+           annual_sales_units,
+           ROW_NUMBER() OVER(
+               PARTITION BY brand
+               ORDER BY annual_sales_units DESC
+           ) rn
+    FROM ev_analysis_table
+)
+SELECT *
+FROM RankedModels
+WHERE rn = 1;
+
+
+-- Correlation Between Rating and Sales
+SELECT
+    CASE
+       WHEN customer_rating >= 4 THEN 'High Rating'
+       ELSE 'Low Rating'
+    END AS rating_group,
+    AVG(annual_sales_units) avg_sales
+FROM ev_analysis_table
+GROUP BY rating_group;
+
+
+-- Best Value for Money EVs
+SELECT brand,
+       model,
+       ROUND(range_miles / price_usd,4) AS value_score
+FROM ev_analysis_table
+ORDER BY value_score DESC;
+
+-- Market Share Calculation
+SELECT brand,
+       SUM(annual_sales_units) sales,
+       ROUND(
+           100.0 * SUM(annual_sales_units) /
+           SUM(SUM(annual_sales_units)) OVER(),
+           2
+       ) AS market_share
+FROM ev_analysis_table
+GROUP BY brand
+ORDER BY market_share DESC;
+
+
+-- Running Total Sales
+SELECT year,
+       SUM(annual_sales_units) yearly_sales,
+       SUM(SUM(annual_sales_units))
+       OVER(ORDER BY year) cumulative_sales
+FROM ev_analysis_table
+GROUP BY year;
+
+
+-- Detect Premium Models Above Brand Average
+SELECT brand,
+       model,
+       price_usd
+FROM ev_analysis_table e
+WHERE price_usd >
+(
+    SELECT AVG(price_usd)
+    FROM ev_analysis_table
+    WHERE brand = e.brand
+);
